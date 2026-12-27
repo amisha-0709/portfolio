@@ -2,9 +2,12 @@
 const $=i=>document.getElementById(i),B='#3d74e0',R='#e0452b',GEO={"screen": [[0.3148, 0.06824], [0.6852, 0.06824], [0.67947, 0.39361], [0.32053, 0.39361]], "playA": [[0.08037, 0.78753], [0.11349, 0.78753], [0.11039, 0.83485], [0.077, 0.83485]], "cueA0": [[0.12974, 0.78927], [0.18399, 0.78927], [0.18194, 0.82748], [0.12734, 0.82748]], "cueA1": [[0.19385, 0.78927], [0.24811, 0.78927], [0.24648, 0.82748], [0.19187, 0.82748]], "cueA2": [[0.25797, 0.78927], [0.31223, 0.78927], [0.31101, 0.82748], [0.2564, 0.82748]], "discA": [[0.10638, 0.43947], [0.30752, 0.43947], [0.29774, 0.72138], [0.08638, 0.72138]], "playB": [[0.64411, 0.78753], [0.67722, 0.78753], [0.67865, 0.83485], [0.64526, 0.83485]], "cueB0": [[0.69341, 0.78927], [0.74766, 0.78927], [0.74927, 0.82748], [0.69466, 0.82748]], "cueB1": [[0.75753, 0.78927], [0.81178, 0.78927], [0.8138, 0.82748], [0.7592, 0.82748]], "cueB2": [[0.82165, 0.78927], [0.8759, 0.78927], [0.87834, 0.82748], [0.82373, 0.82748]], "discB": [[0.6392, 0.43947], [0.84034, 0.43947], [0.85763, 0.72138], [0.64627, 0.72138]], "kDATA": [[0.40461, 0.5582], [0.44222, 0.5582], [0.44169, 0.6099], [0.40374, 0.6099]], "kAI": [[0.4812, 0.5582], [0.5188, 0.5582], [0.51898, 0.6099], [0.48102, 0.6099]], "kPRODUCT": [[0.55778, 0.5582], [0.59539, 0.5582], [0.59626, 0.6099], [0.55831, 0.6099]], "vuA": [[0.44654, 0.49677], [0.49198, 0.49677], [0.49196, 0.51484], [0.44637, 0.51484]], "vuB": [[0.50802, 0.49677], [0.55346, 0.49677], [0.55363, 0.51484], [0.50805, 0.51484]], "snd": [[0.58793, 0.48613], [0.60999, 0.48613], [0.61058, 0.51596], [0.5884, 0.51596]], "xf": [[0.41201, 0.75474], [0.58799, 0.75474]]},CROP={"A": [0.08138, 0.36, 0.30114, 0.4], "B": [0.6342, 0.36, 0.29843, 0.4], "cap": [0.47, 0.69974, 0.06, 0.12]};
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const by=id=>T.find(r=>r.id===id),CV={A:'var(--A)',B:'var(--B)'};
-const lines={A:'I read what customers say, find what is really going wrong, and get the right team to fix it.',B:'I build AI agents and apps that show their evidence and leave the final call to a person.'};
+const lines={A:'<b>Analyst at Dell Technologies.</b> I turn 47,000+ customer reviews a quarter into fixes.',B:'<b>AI builder.</b> My agents and apps show their evidence and leave the final call to a person.'};
 const D={A:{r:by('reviews'),a:-20,p:0,play:!still},B:{r:by('cxpilot'),a:15,p:0,play:!still}},eq={Data:50,AI:50,Product:50};
-let x=80,live='B',held=null;
+let x=80,live='B',held=null,mus='';
+// deck music: artist, title, path on SoundCloud (official uploads only)
+const SONGS={A:[['Anyma & Chris Avantgarde','Eternity','afterlifeofc/anyma-chris-avantgarde-eternity-extended-mix'],['Anyma','The Answer','afterlifeofc/anyma-the-answer-extended-mix']],
+ B:[['Fred again..','Marea (we’ve lost dancing)','fredagain/marea-weve-lost-dancing-featuring-the-blessed-madonna'],['Fred again..','Rooftop Live','fredagain/rooftop-live-aruns-roof-london'],['Fred again..','..FEISTY','fredagain/feisty']]},SCS={A:{i:0,vol:-1,st:false,bad:0},B:{i:0,vol:-1,st:false,bad:0}};
 
 // ---- live parts mapped onto the render ----
 const rig=$('rig'),Q=[];
@@ -57,7 +60,7 @@ function load(id,quiet){const r=by(id),d=D[r.side];d.r=r;d.p=0;d.real=false;d.c=
 const el=(t,s)=>{const e=document.createElement(t);e.textContent=s;return e};
 function show(){const d=D[live],r=d.r;
  for(const s of'AB'){const l=D[s].lab;l.children[0].textContent=D[s].r.t;l.children[1].textContent=s==='A'?'Analyst':'Builder';paint(s)}
- $('line').textContent=lines[live];$('now').textContent=r.t;$('one').textContent=r.one+(r.one.endsWith('?')?'':'.');$('top').classList.toggle('a',live==='A');
+ if($('line').dataset.s!==live){$('line').dataset.s=live;$('line').innerHTML=lines[live]}songUI();$('now').textContent=r.t;$('one').textContent=r.one+(r.one.endsWith('?')?'':'.');$('top').classList.toggle('a',live==='A');
  for(const s of'AB'){const f=film(D[s].r);D[s].cues=f.cues;D[s].dur=f.dur}
  if(wall.f?.r!==r||!!wall.f.real!==!!d.real)wall.load(r,false,d.real);if(d.real){const v=wall.f.v,set=()=>{if(v.duration&&wall.f?.v===v)d.dur=v.duration};set();v.onloadedmetadata=set}
  $('top').style.setProperty('--glow',film(r).glow||(live==='A'?'#3f7bff':'#ff4a26'));
@@ -75,7 +78,7 @@ let was=0,vt=0;
 function frame(t){const k=Math.min(.05,(t-was)/1000);was=t;let mv=false;
  for(const s of'AB'){const d=D[s];if(d.play&&held!==s&&!d.lift){d.a=(d.a+k*200)%360;if(s===live){const v=d.real&&wall.f.v;if(v){if(v.duration&&!v.paused&&!v.seeking)d.p=Math.min(.999,v.currentTime/v.duration)}else{d.p+=k/d.dur;if(d.p>=1)d.p=0}}mv=true}}
  if(mv&&scrollY<innerHeight)tick();else if(wall.f?.v&&!wall.f.v.paused&&scrollY>=innerHeight)wall.f.v.pause();if(t-vt>70){vt=t;meters()}requestAnimationFrame(frame)}
-function meters(){for(const s of'AB'){let n=0;if(on&&ch[s]?.an){const b=ch[s].buf;ch[s].an.getFloatTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v));n=Math.min(10,Math.round(m*11))}if(D[s].n===n)continue;D[s].n=n;[...D[s].vu.children].forEach((e,i)=>e.classList.toggle('l',i<n))}}
+function meters(){scSync();for(const s of'AB'){let n=0;if(on&&mus==='sc'){if(SCS[s].st&&SCS[s].live)n=Math.round(SCS[s].vol/100*(7.4+1.6*Math.sin(vt/95+(s==='A'?1:0))))}else if(on&&ch[s]?.an){const b=ch[s].buf;ch[s].an.getFloatTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v));n=Math.min(10,Math.round(m*11))}if(D[s].n===n)continue;D[s].n=n;[...D[s].vu.children].forEach((e,i)=>e.classList.toggle('l',i<n))}}
 xf.oninput=()=>setX(xf.value);$('seek').oninput=e=>{D[live].p=Math.min(.999,e.target.value/100);tick()};
 document.querySelectorAll('#side button').forEach(b=>b.onclick=()=>take(b.dataset.s));document.querySelectorAll('#mcue button').forEach((b,i)=>b.onclick=()=>jump(live,i));
 function turn(k,v){eq[k]=Math.max(0,Math.min(100,Math.round(v)));const b=$('k'+k);b.setAttribute('aria-valuenow',eq[k]);b.style.setProperty('--r',(eq[k]-50)*2.7+'deg');b.classList.toggle('on',eq[k]>=65);
@@ -155,11 +158,30 @@ function play16(s,i,bar,q,t){const c=ch[s],M=c.mus,long=(step>>4)%16;
   if([0,3,10,(q%2?13:14)].includes(i))note(c.duck,'sine',root-(i===10?0:12),sw,.3,.5,{bend:i===10?-3:0});
   if([0,3,6,11].includes(i))note(M,'triangle',chord,sw,i===11?.42:.26,.1,{f0:2100,f1:700,det:4,a:.01});if(i===0)note(M,'sawtooth',chord.map(n=>n-12),t,1.8,.018,{f0:700,a:.4,det:8});
   const v={0:[3,0],3:[2,1],6:[3,2],8:[1,0],14:[2,0]}[(i+(bar%2)*2+q)%16];if(v&&long>1)vox(M,chord[v[0]]+(q%3===2?12:0),sw,.16,.34,v[1])}}
-function seq(){if(!on)return;if(next<ac.currentTime-.2)next=ac.currentTime+.05;
+function seq(){if(!on||mus!=='loops')return;if(next<ac.currentTime-.2)next=ac.currentTime+.05;
  while(next<ac.currentTime+.14){const i=step%16,bar=step>>4;for(const s of'AB'){const d=D[s];if(!d.play||held===s)continue;play16(s,i,bar,T.indexOf(d.r)%5,next)}next+=S16;step++}}
-snd.onclick=async()=>{try{if(!ac)boot();on=!on;if(on)await ac.resume();else await ac.suspend()}catch{on=false}sndUI()};
-function sndUI(){snd.setAttribute('aria-pressed',on);snd.setAttribute('aria-label',on?'Turn sound off':'Turn sound on');$('msnd').textContent=on?'Turn sound off':'Turn sound on'}
+snd.onclick=async()=>{try{if(!ac)boot();on=!on;if(on&&!mus)scBoot();if(on)await ac.resume();else await ac.suspend()}catch{on=false}sndUI()};
+function sndUI(){snd.setAttribute('aria-pressed',on);snd.setAttribute('aria-label',on?'Turn music off':'Turn music on');$('msnd').textContent=on?'Stop the music':'Play the music';songUI()}
 $('msnd').onclick=()=>snd.click();sndUI();setInterval(seq,30);
+
+// ---- music from SoundCloud ----
+// the official uploads, played by SoundCloud's own player. If it can't load, the loops above play instead.
+function songUI(){const s=live,g=SONGS[s][SCS[s].i],sc=mus==='sc';$('song').innerHTML=mus==='loops'?'Playing my own loop instead':`<b>${g[0]}</b> ${g[1]}`;$('song').hidden=sc;
+ for(const k of'AB')$('sc'+k).hidden=!(sc&&k===s);$('skip').hidden=!sc}
+function scBoot(){mus='wait';let left=2;const fail=()=>{if(mus==='wait'){mus='loops';songUI()}},t=setTimeout(fail,9000),j=document.createElement('script');j.src='https://w.soundcloud.com/player/api.js';j.onerror=()=>{clearTimeout(t);fail()};
+ j.onload=()=>{for(const s of'AB')scLoad(s,()=>{if(!--left&&mus==='wait'){clearTimeout(t);mus='sc';songUI()}})};document.head.append(j)}
+function scLoad(s,ready){const f=document.createElement('iframe'),o=SCS[s];o.busy=true;o.st=false;o.vol=-1;f.title=(s==='A'?'Analyst':'Builder')+' deck music, SoundCloud player';f.allow='autoplay; encrypted-media';f.src='https://w.soundcloud.com/player/?url='+encodeURIComponent('https://soundcloud.com/'+SONGS[s][o.i][2])+SCQ;$('sc'+s).replaceChildren(f);
+ const w=o.w=SC.Widget(f),E=SC.Widget.Events,mine=g=>e=>{if(o.w===w)g(e)};w.bind(E.READY,mine(()=>{if(!o.busy)return;o.busy=false;ready?.()}));w.bind(E.FINISH,mine(()=>skip(s)));
+ w.bind(E.PLAY_PROGRESS,mine(e=>{if(e.currentPosition>0){o.live=true;o.bad=0}}))}
+const SCQ='&color=%23ff5500&auto_play=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&buying=false&sharing=false&download=false&visual=false&single_active=false';
+function skip(s){const o=SCS[s];o.i=(o.i+1)%SONGS[s].length;o.live=false;scLoad(s);songUI()}
+$('skip').onclick=()=>skip(live);
+// the crossfader blends the two players; stopping or holding a record stops its music
+function scSync(){if(mus!=='sc')return;for(const s of'AB'){const o=SCS[s];if(o.busy)continue;const q=Math.min(1,Math.max(0,(s==='A'?65-x:x-35)/30)),v=Math.round(100*Math.sin(q*Math.PI/2)),st=on&&D[s].play&&held!==s&&v>0;
+  if(st!==o.st){o.st=st;o.live=false;o.tries=0;o.at=0;if(!st)o.w.pause()}
+  // repeat play until sound moves; a song that never starts gives way to the next one
+  if(st&&!o.live&&performance.now()-o.at>1300){o.at=performance.now();if(o.tries++<4)o.w.play();else if(o.tries===5&&o.bad++<3){skip(s);continue}}
+  if(v!==o.vol){o.vol=v;o.w.setVolume(v)}}}
 
 const names=[...document.querySelectorAll('.sleeve')].map(e=>e.dataset.id);
 function route(){const i=location.hash.slice(1);if(names.includes(i)&&D[live].r.id!==i)load(i,true)}
