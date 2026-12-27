@@ -1,4 +1,4 @@
-// Projects. side A = analyst, B = builder. clip = has a screenshot of the real app for its record sleeve.
+// Projects. side A = analyst, B = builder. clip = there is a recording of the real app.
 // Projects without a clip show `flow`, the steps of how it works.
 const gh='https://github.com/amisha-0709/';
 const T=[

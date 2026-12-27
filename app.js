@@ -76,7 +76,9 @@ function turn(k,v){eq[k]=Math.max(0,Math.min(100,Math.round(v)));const b=$('k'+k
  document.querySelectorAll('.sleeve').forEach(e=>{const g=by(e.dataset.id).tags;e.classList.toggle('dim',!(up.every(q=>g.includes(q))&&!dn.some(q=>g.includes(q))))});tone()}
 
 // ---- crate ----
-const cov=r=>`<span class="cov" style="--c:${CV[r.side]}"><span>${r.clip?`<img src="img/s-${r.id}.webp" alt="" loading="lazy">`:`<em>${r.t}</em><small>${r.side==='A'?'Analyst':'Builder'}</small>`}</span></span>`;
+// sleeve colour of each cover, also used for the label on its disc
+const CK={"cxpilot":"#d9391a","reviews":"#1d4fd8","veltrix":"#00796b","voiceplay":"#5a2bd4","launch-pulse":"#12854c","mystery-class":"#17130b","findthat":"#cfc4ff","sprinto":"#f1e2c6","claimguard":"#1b2f73","vi-prepaid":"#f5ab00","decaymarket":"#c5da3c","focusmate":"#86d8b0","life-inbox":"#17774f","soultied":"#c42660","pakka-note":"#4038dc","telecom":"#0d83ad","deletion-audit":"#23252d","sign-language":"#ffb21f","healthtwin":"#a9cbff","career-ops":"#ff7a1f","ar-lenses":"#ffee00"};
+const cov=r=>`<span class="cov" style="--k:${CK[r.id]}"><i class="lp"></i><span class="art"><img src="img/c-${r.id}.webp" alt="" width="560" height="560" loading="lazy" draggable="false"></span></span>`;
 $('sleeves').innerHTML=T.map(r=>`<button class="sleeve" data-id="${r.id}">${cov(r)}${r.t}</button>`).join('');
 document.querySelectorAll('.sleeve').forEach(b=>{let st=null,g=null,skip=false;const r=by(b.dataset.id),off=()=>{g?.remove();g=st=null};b.ondragstart=()=>false;
  b.onpointerdown=e=>{skip=false;if(e.pointerType==='mouse'){st=[e.clientX,e.clientY];b.setPointerCapture(e.pointerId)}};
