@@ -41,7 +41,7 @@ const ro=new ResizeObserver(fit);ro.observe(rig);
 // a film is drawn on a 1920x1080 stage and scaled to whatever holds it
 function screen(box){let st,f=null;const size=()=>{if(st)st.style.transform=`scale(${box.clientWidth/1920})`};new ResizeObserver(size).observe(box);
  return{get f(){return f},load(r,quiet){f?.v?.pause();box.replaceChildren();st=document.createElement('div');box.append(st);f=film(r,quiet);f.build(st);size();if(f.v)f.v.onloadeddata=f.v.onseeked=()=>f.last!==undefined&&f.draw(f.last,f.run);return f},draw(t,run){f.last=t;f.run=run;f.draw(t,run)}}}
-const wall=screen($('pic')),prev=screen($('pv'));
+const wall=screen($('pic'));
 const stg=(s,p)=>{const c=D[s].cues||[0,.2,.8];return p<c[1]?0:p<c[2]?1:2};
 function paint(s){const d=D[s];d.btn.setAttribute('aria-pressed',d.play);d.btn.setAttribute('aria-label',(d.play?'Pause ':'Play ')+(s==='A'?'analyst':'builder')+' deck');d.btn.innerHTML=d.play?'<svg viewBox="0 0 20 20"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg>':'<svg viewBox="0 0 20 20"><path d="M4 1v18l15-9z"/></svg>'}
 function take(s){if(live!==s)setX(s==='A'?20:80)}
@@ -67,7 +67,7 @@ function tick(){for(const s of'AB'){const d=D[s],c=stg(s,d.p);d.lab.style.transf
 let was=0,vt=0;
 function frame(t){const k=Math.min(.05,(t-was)/1000);was=t;let mv=false;
  for(const s of'AB'){const d=D[s];if(d.play&&held!==s&&!d.lift){d.a=(d.a+k*200)%360;if(s===live){d.p+=k/d.dur;if(d.p>=1)d.p=0}mv=true}}
- if(mv&&scrollY<innerHeight)tick();look(k);if(t-vt>70){vt=t;meters()}requestAnimationFrame(frame)}
+ if(mv&&scrollY<innerHeight)tick();if(t-vt>70){vt=t;meters()}requestAnimationFrame(frame)}
 function meters(){for(const s of'AB'){let n=0;if(on&&ch[s]?.an){const b=ch[s].buf;ch[s].an.getFloatTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v));n=Math.min(10,Math.round(m*11))}if(D[s].n===n)continue;D[s].n=n;[...D[s].vu.children].forEach((e,i)=>e.classList.toggle('l',i<n))}}
 xf.oninput=()=>setX(xf.value);$('seek').oninput=e=>{D[live].p=Math.min(.999,e.target.value/100);tick()};
 document.querySelectorAll('#side button').forEach(b=>b.onclick=()=>take(b.dataset.s));document.querySelectorAll('#mcue button').forEach((b,i)=>b.onclick=()=>jump(live,i));
@@ -78,7 +78,7 @@ function turn(k,v){eq[k]=Math.max(0,Math.min(100,Math.round(v)));const b=$('k'+k
 // ---- crate ----
 // sleeve colour of each cover, also used for the label on its disc
 const CK={"cxpilot":"#d9391a","reviews":"#1d4fd8","veltrix":"#00796b","voiceplay":"#5a2bd4","launch-pulse":"#12854c","mystery-class":"#17130b","findthat":"#cfc4ff","sprinto":"#f1e2c6","claimguard":"#1b2f73","vi-prepaid":"#f5ab00","decaymarket":"#c5da3c","focusmate":"#86d8b0","life-inbox":"#17774f","soultied":"#c42660","pakka-note":"#4038dc","telecom":"#0d83ad","deletion-audit":"#23252d","sign-language":"#ffb21f","healthtwin":"#a9cbff","career-ops":"#ff7a1f","ar-lenses":"#ffee00"};
-const cov=r=>`<span class="cov" style="--k:${CK[r.id]}"><i class="lp"></i><span class="art"><img src="img/c-${r.id}.webp" alt="" width="560" height="560" loading="lazy" draggable="false"></span></span>`;
+const cov=r=>`<span class="cov" style="--k:${CK[r.id]}"><i class="lp"></i><span class="art"><img src="img/c-${r.id}.webp" alt="" width="960" height="960" loading="lazy" draggable="false"></span></span>`;
 $('sleeves').innerHTML=T.map(r=>`<button class="sleeve" data-id="${r.id}">${cov(r)}${r.t}</button>`).join('');
 document.querySelectorAll('.sleeve').forEach(b=>{let st=null,g=null,skip=false;const r=by(b.dataset.id),off=()=>{g?.remove();g=st=null};b.ondragstart=()=>false;
  b.onpointerdown=e=>{skip=false;if(e.pointerType==='mouse'){st=[e.clientX,e.clientY];b.setPointerCapture(e.pointerId)}};
@@ -100,13 +100,12 @@ $('lanes').innerHTML=[
 ['PGP in Applied AI and Agentic Systems, Masters’ Union','Sep 2026 to now','AI agents, evaluation, product design and AI strategy.',m(2026,9),N,R]
 ].map(([t,d,s,a,b,c,o])=>`<div class="lane"><i class="${o?'open':''}" style="--l:${a/N*100};--w:${(b-a)/N*100};--c:${c}"></i><p><b>${t}</b><span>${d}</span><span>${s}</span></p></div>`).join('');
 // ---- the set ----
-const pick=r=>{if(prev.f?.r===r)return;prev.load(r,true);pt=r.id==='cxpilot'?0:prev.f.cues[1]*prev.f.dur-.6;const L=$('look');L.querySelector('.one').textContent=r.one;L.querySelector('.by').textContent=r.by+'. '+r.stack+'.';
+let shown;const pick=r=>{if(shown===r)return;shown=r;$('pv').innerHTML=cov(r);$('pv').onclick=()=>{load(r.id);scrollTo({top:0})};const L=$('look');L.querySelector('.one').textContent=r.one;L.querySelector('.by').textContent=r.by+'. '+r.stack+'.';
  L.querySelector('.acts').innerHTML=`<button class="btn">Play on the console</button>`+r.links.map(([l,u])=>`<a class="btn alt" href="${u}">${l}</a>`).join('');L.querySelector('button').onclick=()=>{load(r.id);scrollTo({top:0})};
- document.querySelectorAll('#names li').forEach((e,i)=>e.classList.toggle('on',T[i]===r));prev.draw(still?pt+1.5:pt,false)};let pt=0,seen=false;
-$('names').innerHTML=T.map(r=>`<li><button>${r.t}</button><div class="in" style="--c:${CV[r.side]}"><img src="img/p-${r.id}.webp" alt="" loading="lazy" width="960" height="540"><p>${r.one}</p><div class="acts">${r.links.map(([l,u])=>`<a class="btn alt" href="${u}" aria-label="${l}, ${r.t}">${l}</a>`).join('')}</div></div></li>`).join('');
+ document.querySelectorAll('#names li').forEach((e,i)=>e.classList.toggle('on',T[i]===r))};
+$('names').innerHTML=T.map(r=>`<li><button>${r.t}</button><div class="in">${cov(r)}<p>${r.one}</p><div class="acts">${r.links.map(([l,u])=>`<a class="btn alt" href="${u}" aria-label="${l}, ${r.t}">${l}</a>`).join('')}</div></div></li>`).join('');
 [...$('names').children].forEach((e,i)=>{const b=e.firstChild;b.onpointerenter=b.onfocus=()=>{if(innerWidth>760)pick(T[i])};b.onclick=()=>{load(T[i].id);scrollTo({top:0})}});
-new IntersectionObserver(e=>{seen=e[0].isIntersecting;if(seen&&!prev.f)pick(T[0]);if(!seen&&prev.f)prev.draw(pt,false)}).observe($('look'));
-function look(k){if(!seen||still||!prev.f)return;pt+=k;if(pt>=prev.f.dur)pt=0;prev.draw(pt,true)}
+pick(T[0]);
 $('early').innerHTML=EARLY.map(([t,u])=>`<li><a href="${gh+u}">${t}</a></li>`).join('');
 
 // sound: original loops made here, off until asked for. Analyst is melodic techno, Builder is two-step.
