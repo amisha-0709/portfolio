@@ -10,6 +10,7 @@ It is a static site with no build step:
 - `data.js`: project text and links
 - `films.js`, `films2.js`: the project films, drawn from time so the records can scrub them
 - `app.js`: the console, controls and music
+- `clips/`: short recordings of the real products
 - `img/`: console renders and record covers
 
 To preview it, serve the folder with any static server, for example `npx http-server`.

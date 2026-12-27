@@ -40,34 +40,41 @@ const ro=new ResizeObserver(fit);ro.observe(rig);
 // ---- state ----
 // a film is drawn on a 1920x1080 stage and scaled to whatever holds it
 function screen(box){let st,f=null;const size=()=>{if(st)st.style.transform=`scale(${box.clientWidth/1920})`};new ResizeObserver(size).observe(box);
- return{get f(){return f},load(r,quiet){f?.v?.pause();box.replaceChildren();st=document.createElement('div');box.append(st);f=film(r,quiet);f.build(st);size();if(f.v)f.v.onloadeddata=f.v.onseeked=()=>f.last!==undefined&&f.draw(f.last,f.run);return f},draw(t,run){f.last=t;f.run=run;f.draw(t,run)}}}
+ return{get f(){return f},load(r,quiet,real){f?.v?.pause();box.replaceChildren();st=document.createElement('div');box.append(st);f=(real?rec:film)(r,quiet);f.build(st);size();if(f.v)f.v.onloadeddata=f.v.onseeked=()=>f.last!==undefined&&f.draw(f.last,f.run);return f},draw(t,run){f.last=t;f.run=run;f.draw(t,run)}}}
+// a recording of the real product, driven by the same decks as the films
+function rec(r){const v=document.createElement('video');Object.assign(v,{src:`clips/${r.id}.mp4`,muted:true,loop:true,playsInline:true,preload:'auto',className:'rec'});v.setAttribute('aria-label','Recording of '+r.t);
+ return{r,v,real:true,dur:12,build(st){st.style.cssText='position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0';st.append(v)},draw(t,run){const d=v.duration;if(!d)return;if(Math.abs(v.currentTime-t)>.35||(!run&&!v.seeking&&Math.abs(v.currentTime-t)>.04))v.currentTime=Math.min(t,d-.05);if(run){if(v.paused)v.play().catch(()=>{})}else if(!v.paused)v.pause()}}}
+const what=r=>r.id==='vi-prepaid'?'slides':'app';
+function real(v,p=0){const d=D[live];d.real=v;d.p=p;d.c=null;if(v)d.play=true;show()}
 const wall=screen($('pic'));
 const stg=(s,p)=>{const c=D[s].cues||[0,.2,.8];return p<c[1]?0:p<c[2]?1:2};
 function paint(s){const d=D[s];d.btn.setAttribute('aria-pressed',d.play);d.btn.setAttribute('aria-label',(d.play?'Pause ':'Play ')+(s==='A'?'analyst':'builder')+' deck');d.btn.innerHTML=d.play?'<svg viewBox="0 0 20 20"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg>':'<svg viewBox="0 0 20 20"><path d="M4 1v18l15-9z"/></svg>'}
 function take(s){if(live!==s)setX(s==='A'?20:80)}
-function jump(s,i){D[s].p=D[s].cues[i]+.03;if(i===0)D[s].p=0;take(s);tick()}
+function jump(s,i){const p=i?D[s].cues[i]+.03:0;D[s].p=p;take(s);if(D[s].real)real(false,p);else tick()}
 function setX(v){x=+v;xf.value=x;capPos();const n=x<50?'A':'B',c=n!==live;live=n;if(c)show();mix()}
-function load(id,quiet){const r=by(id),d=D[r.side];d.r=r;d.p=0;if(!still)d.play=true;d.lift=true;setTimeout(()=>{d.lift=false;tick()},650);if(live!==r.side){live=r.side;x=r.side==='A'?20:80;xf.value=x;capPos();mix()}show();
+function load(id,quiet){const r=by(id),d=D[r.side];d.r=r;d.p=0;d.real=false;d.c=null;if(!still)d.play=true;d.lift=true;setTimeout(()=>{d.lift=false;tick()},650);if(live!==r.side){live=r.side;x=r.side==='A'?20:80;xf.value=x;capPos();mix()}show();
  if(!quiet){try{history.replaceState(null,'','#'+id)}catch{}const q=$('view').getBoundingClientRect();if(q.top<0)scrollTo({top:0})}}
 const el=(t,s)=>{const e=document.createElement(t);e.textContent=s;return e};
 function show(){const d=D[live],r=d.r;
  for(const s of'AB'){const l=D[s].lab;l.children[0].textContent=D[s].r.t;l.children[1].textContent=s==='A'?'Analyst':'Builder';paint(s)}
- $('line').textContent=lines[live];$('now').textContent=r.t;$('one').textContent=r.one+'.';$('top').classList.toggle('a',live==='A');
+ $('line').textContent=lines[live];$('now').textContent=r.t;$('one').textContent=r.one+(r.one.endsWith('?')?'':'.');$('top').classList.toggle('a',live==='A');
  for(const s of'AB'){const f=film(D[s].r);D[s].cues=f.cues;D[s].dur=f.dur}
- if(wall.f?.r!==r)wall.load(r);$('top').style.setProperty('--glow',wall.f.glow||(live==='A'?'#3f7bff':'#ff4a26'));
+ if(wall.f?.r!==r||!!wall.f.real!==!!d.real)wall.load(r,false,d.real);if(d.real){const v=wall.f.v,set=()=>{if(v.duration&&wall.f?.v===v)d.dur=v.duration};set();v.onloadedmetadata=set}
+ $('top').style.setProperty('--glow',film(r).glow||(live==='A'?'#3f7bff':'#ff4a26'));
  $('links').innerHTML=r.links.map(([l,u],i)=>`<a class="btn${i||l==='Code'?' alt':''}" href="${u}">${l}</a>`).join('');
+ if(r.clip){const b=el('button',d.real?'Back to the film':`See the real ${what(r)}`);b.className='btn alt';b.id='real';b.onclick=()=>{real(!d.real);$('real').focus({preventScroll:true})};$('links').append(b)}
  document.querySelectorAll('.sleeve').forEach(e=>e.setAttribute('aria-pressed',e.dataset.id===D.A.r.id||e.dataset.id===D.B.r.id));
  document.querySelectorAll('#side button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===live));$('view').style.setProperty('--pan',live==='A'?'-1%':'-46.3%');tick()}
 const big=v=>{const w=$('wall');w.classList.toggle('big',v);$('full').setAttribute('aria-label',v?'Close full screen':'Full screen');document.documentElement.style.overflow=v?'hidden':''};
 $('full').onclick=()=>big(!$('wall').classList.contains('big'));addEventListener('keydown',e=>{if(e.key==='Escape')big(false)});
 function tick(){for(const s of'AB'){const d=D[s],c=stg(s,d.p);d.lab.style.transform=`rotate(${d.a}deg)`;
-  if(d.c!==c||d.l!==d.lift){d.pads.forEach((b,i)=>b.setAttribute('aria-pressed',i===c));d.arms.forEach((a,i)=>a.style.opacity=!d.lift&&i===c?1:0);d.c=c;d.l=d.lift}}
+  if(d.c!==c||d.l!==d.lift){d.pads.forEach((b,i)=>b.setAttribute('aria-pressed',i===c&&!d.real));d.arms.forEach((a,i)=>a.style.opacity=!d.lift&&i===c?1:0);d.c=c;d.l=d.lift}}
  const d=D[live],r=d.r,c=d.c;$('trk').style.setProperty('--p',d.p);if(document.activeElement!==$('seek'))$('seek').value=d.p*100;
- wall.draw(d.p*d.dur,d.play&&held!==live);document.querySelectorAll('#mcue button').forEach((b,i)=>b.setAttribute('aria-pressed',i===c))}
+ wall.draw(d.p*d.dur,d.play&&held!==live);document.querySelectorAll('#mcue button').forEach((b,i)=>b.setAttribute('aria-pressed',i===c&&!d.real))}
 let was=0,vt=0;
 function frame(t){const k=Math.min(.05,(t-was)/1000);was=t;let mv=false;
- for(const s of'AB'){const d=D[s];if(d.play&&held!==s&&!d.lift){d.a=(d.a+k*200)%360;if(s===live){d.p+=k/d.dur;if(d.p>=1)d.p=0}mv=true}}
- if(mv&&scrollY<innerHeight)tick();if(t-vt>70){vt=t;meters()}requestAnimationFrame(frame)}
+ for(const s of'AB'){const d=D[s];if(d.play&&held!==s&&!d.lift){d.a=(d.a+k*200)%360;if(s===live){const v=d.real&&wall.f.v;if(v){if(v.duration&&!v.paused&&!v.seeking)d.p=Math.min(.999,v.currentTime/v.duration)}else{d.p+=k/d.dur;if(d.p>=1)d.p=0}}mv=true}}
+ if(mv&&scrollY<innerHeight)tick();else if(wall.f?.v&&!wall.f.v.paused&&scrollY>=innerHeight)wall.f.v.pause();if(t-vt>70){vt=t;meters()}requestAnimationFrame(frame)}
 function meters(){for(const s of'AB'){let n=0;if(on&&ch[s]?.an){const b=ch[s].buf;ch[s].an.getFloatTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v));n=Math.min(10,Math.round(m*11))}if(D[s].n===n)continue;D[s].n=n;[...D[s].vu.children].forEach((e,i)=>e.classList.toggle('l',i<n))}}
 xf.oninput=()=>setX(xf.value);$('seek').oninput=e=>{D[live].p=Math.min(.999,e.target.value/100);tick()};
 document.querySelectorAll('#side button').forEach(b=>b.onclick=()=>take(b.dataset.s));document.querySelectorAll('#mcue button').forEach((b,i)=>b.onclick=()=>jump(live,i));
@@ -100,10 +107,12 @@ $('lanes').innerHTML=[
 ['PGP in Applied AI and Agentic Systems, Masters’ Union','Sep 2026 to now','AI agents, evaluation, product design and AI strategy.',m(2026,9),N,R]
 ].map(([t,d,s,a,b,c,o])=>`<div class="lane"><i class="${o?'open':''}" style="--l:${a/N*100};--w:${(b-a)/N*100};--c:${c}"></i><p><b>${t}</b><span>${d}</span><span>${s}</span></p></div>`).join('');
 // ---- the set ----
+const realBtn=r=>r.clip?`<button class="btn alt" data-real="${r.id}">See the real ${what(r)}</button>`:'';
+$('work').addEventListener('click',e=>{const b=e.target.closest('[data-real]');if(b){load(b.dataset.real);real(true);scrollTo({top:0})}});
 let shown;const pick=r=>{if(shown===r)return;shown=r;$('pv').innerHTML=cov(r);$('pv').onclick=()=>{load(r.id);scrollTo({top:0})};const L=$('look');L.querySelector('.one').textContent=r.one;L.querySelector('.by').textContent=r.by+'. '+r.stack+'.';
- L.querySelector('.acts').innerHTML=`<button class="btn">Play on the console</button>`+r.links.map(([l,u])=>`<a class="btn alt" href="${u}">${l}</a>`).join('');L.querySelector('button').onclick=()=>{load(r.id);scrollTo({top:0})};
+ L.querySelector('.acts').innerHTML=`<button class="btn">Play on the console</button>`+realBtn(r)+r.links.map(([l,u])=>`<a class="btn alt" href="${u}">${l}</a>`).join('');L.querySelector('button').onclick=()=>{load(r.id);scrollTo({top:0})};
  document.querySelectorAll('#names li').forEach((e,i)=>e.classList.toggle('on',T[i]===r))};
-$('names').innerHTML=T.map(r=>`<li><button>${r.t}</button><div class="in">${cov(r)}<p>${r.one}</p><div class="acts">${r.links.map(([l,u])=>`<a class="btn alt" href="${u}" aria-label="${l}, ${r.t}">${l}</a>`).join('')}</div></div></li>`).join('');
+$('names').innerHTML=T.map(r=>`<li><button>${r.t}</button><div class="in">${cov(r)}<p>${r.one}</p><div class="acts">${realBtn(r)}${r.links.map(([l,u])=>`<a class="btn alt" href="${u}" aria-label="${l}, ${r.t}">${l}</a>`).join('')}</div></div></li>`).join('');
 [...$('names').children].forEach((e,i)=>{const b=e.firstChild;b.onpointerenter=b.onfocus=()=>{if(innerWidth>760)pick(T[i])};b.onclick=()=>{load(T[i].id);scrollTo({top:0})}});
 pick(T[0]);
 $('early').innerHTML=EARLY.map(([t,u])=>`<li><a href="${gh+u}">${t}</a></li>`).join('');
