@@ -30,7 +30,9 @@ healthtwin:[FA,'places to be (MESSIE remix)',FR+'fred-again-anderson-paak-1',127
 'ar-lenses':[FA,'Rumble',FR+'rumble',21]};
 // for the rest of the page, and in place of a song that will not start
 const SITE=[FA,'Rooftop Live',FR+'rooftop-live-aruns-roof-london',619],SPARE={A:SONG.soultied,B:SITE,S:SITE};
-const SCS={A:{},B:{},S:{}};for(const k in SCS)Object.assign(SCS[k],{vol:0,sent:-1,tries:0,at:0});
+
+// loaded SoundCloud players, by song. 'S' is the page song.
+const POOL=new Map;
 
 // ---- live parts mapped onto the render ----
 const rig=$('rig'),Q=[];
@@ -101,7 +103,7 @@ let was=0,vt=0;
 function frame(t){const k=Math.min(.05,(t-was)/1000);was=t;let mv=false;
  for(const s of'AB'){const d=D[s];if(d.play&&held!==s&&!d.lift){d.a=(d.a+k*200)%360;if(s===live){const v=d.real&&wall.f.v;if(v){if(v.duration&&!v.paused&&!v.seeking)d.p=Math.min(.999,v.currentTime/v.duration)}else{d.p+=k/d.dur;if(d.p>=1)d.p=0}}mv=true}}
  if(mv&&scrollY<innerHeight)tick();else if(wall.f?.v&&!wall.f.v.paused&&scrollY>=innerHeight)wall.f.v.pause();if(t-vt>70){vt=t;meters()}requestAnimationFrame(frame)}
-function meters(){scSync();for(const s of'AB'){let n=0;if(on&&mus==='sc'){if(SCS[s].live)n=Math.round(SCS[s].vol/100*(7.4+1.6*Math.sin(vt/95+(s==='A'?1:0))))}else if(on&&ch[s]?.an){const b=ch[s].buf;ch[s].an.getFloatTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v));n=Math.min(10,Math.round(m*11))}if(D[s].n===n)continue;D[s].n=n;[...D[s].vu.children].forEach((e,i)=>e.classList.toggle('l',i<n))}}
+function meters(){scSync();for(const s of'AB'){let n=0;if(on&&mus==='sc'){const o=!away&&POOL.get(songOf(s)[2]);if(o?.live)n=Math.round(o.vol/100*(7.4+1.6*Math.sin(vt/95+(s==='A'?1:0))))}else if(on&&ch[s]?.an){const b=ch[s].buf;ch[s].an.getFloatTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v));n=Math.min(10,Math.round(m*11))}if(D[s].n===n)continue;D[s].n=n;[...D[s].vu.children].forEach((e,i)=>e.classList.toggle('l',i<n))}}
 xf.oninput=()=>setX(xf.value);$('seek').oninput=e=>{D[live].p=Math.min(.999,e.target.value/100);tick()};
 document.querySelectorAll('#side button').forEach(b=>b.onclick=()=>take(b.dataset.s));document.querySelectorAll('#mcue button').forEach((b,i)=>b.onclick=()=>jump(live,i));
 function turn(k,v){eq[k]=Math.max(0,Math.min(100,Math.round(v)));const b=$('k'+k);b.setAttribute('aria-valuenow',eq[k]);b.style.setProperty('--r',(eq[k]-50)*2.7+'deg');b.classList.toggle('on',eq[k]>=65);
@@ -189,32 +191,55 @@ $('msnd').onclick=()=>snd.click();setInterval(seq,30);
 
 // ---- music from SoundCloud ----
 // the official uploads, played by SoundCloud's own player. If it can't load, the loops above play instead.
-let away=false;
-const songOf=k=>k==='S'?SITE:SCS[k].spare===D[k].r.id?SPARE[k]:SONG[D[k].r.id],mixing=()=>x>35&&x<65;
-function songUI(){const g=songOf(live),sc=mus==='sc'&&on;$('song').innerHTML=mus==='loops'?'Playing my own loop instead':`<b>${g[0]}</b> ${g[1]}`;$('song').hidden=sc;for(const k of'AB')$('sc'+k).hidden=!(sc&&k===live);$('both').hidden=!on;$('both').textContent=mixing()?'Play one deck':'Mix both decks'}
-function scBoot(){if(mus)return;mus='wait';const fail=()=>{if(mus==='wait'){mus='loops';songUI()}},t=setTimeout(fail,12000),j=document.createElement('script');j.src='https://w.soundcloud.com/player/api.js';j.onerror=()=>{clearTimeout(t);fail()};
- j.onload=()=>{scLoad(live,()=>{clearTimeout(t);if(mus==='wait'){mus='sc';songUI()}});scLoad('S')};document.head.append(j)}
+let away=false,gap=0,heard=new Map;
+// iPhones ignore volume set from a page, so songs can't be warmed up silently there
+const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,lean=navigator.connection?.saveData,ROOM=matchMedia('(max-width:760px)').matches?4:7;
+const songOf=k=>{const g=SONG[D[k].r.id];return POOL.get(g[2])?.dead?SPARE[k]:g},mixing=()=>x>35&&x<65;
+function songUI(){const g=songOf(live),sc=mus==='sc'&&on;$('song').innerHTML=mus==='loops'?'Playing my own loop instead':`<b>${g[0]}</b> ${g[1]}`;$('song').hidden=sc;$('scD').classList.toggle('off',!sc);for(const o of POOL.values())if(o.key!=='S')o.f.classList.toggle('see',o.key===g[2]);$('both').hidden=!on;$('both').textContent=mixing()?'Play one deck':'Mix both decks'}
+function scBoot(){if(mus)return;mus='wait';const fail=()=>{if(mus==='wait'){mus='loops';songUI()}},t=setTimeout(fail,12000);
+ const go=()=>{player(songOf(live),()=>{clearTimeout(t);if(mus==='wait'){mus='sc';songUI()}});player(SITE,()=>player(songOf(live==='A'?'B':'A')),'S')};
+ if(window.SC?.Widget)return go();const j=document.createElement('script');j.src='https://w.soundcloud.com/player/api.js';j.onerror=()=>{clearTimeout(t);fail()};j.onload=go;document.head.append(j)}
 const SCQ={color:'ff5500',auto_play:false,hide_related:true,show_comments:false,show_reposts:false,show_teaser:false,buying:false,sharing:false,download:false,visual:false,single_active:false};
-function scLoad(k,ready){const o=SCS[k],g=songOf(k),u='https://soundcloud.com/'+g[2],f=document.createElement('iframe');Object.assign(o,{path:g[2],busy:true,live:false,playing:false,seek:g[3]*1000-3000,from:g[3]*1000-3000,tries:0,at:0,vol:0,sent:-1});
- f.title=(k==='S'?'Page':k==='A'?'Analyst deck':'Builder deck')+' music, SoundCloud player';f.allow='autoplay; encrypted-media';f.src='https://w.soundcloud.com/player/?url='+encodeURIComponent(u)+'&'+new URLSearchParams(SCQ);$('sc'+k).replaceChildren(f);
- const w=o.w=SC.Widget(f),E=SC.Widget.Events,mine=h=>e=>{if(o.w===w)h(e)};
- w.bind(E.READY,mine(()=>{if(!o.busy)return;o.busy=false;ready?.()}));w.bind(E.FINISH,mine(()=>{o.live=o.playing=false;o.seek=o.from;o.tries=0}));
+// get the player for a song, loading it if needed; the longest unused one makes room
+function player(g,ready,key=g[2]){let o=POOL.get(key);if(o){o.used=performance.now();return o}
+ if(POOL.size>=ROOM){const keep=[...'AB'].map(k=>songOf(k)[2]),old=[...POOL.values()].filter(p=>p.key!=='S'&&!keep.includes(p.key)&&!p.playing&&!p.dead).sort((p,q)=>p.used-q.used)[0];if(old){old.f.remove();POOL.delete(old.key)}}
+ const f=document.createElement('iframe'),from=g[3]*1000-3000;o={key,f,from,seek:from,busy:true,live:false,playing:false,warm:false,warming:false,dead:false,vol:0,sent:-1,tries:0,at:0,since:0,used:performance.now()};POOL.set(key,o);
+ f.title=`${g[1]}, SoundCloud player`;f.allow='autoplay; encrypted-media';f.src='https://w.soundcloud.com/player/?url='+encodeURIComponent('https://soundcloud.com/'+g[2])+'&'+new URLSearchParams(SCQ);$(key==='S'?'scS':'scD').append(f);
+ const w=o.w=SC.Widget(f),E=SC.Widget.Events;
+ w.bind(E.READY,()=>{if(!o.busy)return;o.busy=false;ready?.()});w.bind(E.FINISH,()=>{o.live=o.playing=o.warm=false;o.seek=from;o.tries=0});
  // jump to just before the drop, and stay silent until we are there
- w.bind(E.PLAY_PROGRESS,mine(e=>{const p=e.currentPosition;if(!(p>0)||!o.playing||performance.now()-o.since<250)return;o.tries=0;if(o.seek===null){o.live=true;return}if(Math.abs(p-o.seek)<4000){o.seek=null;o.live=true}else if(performance.now()-(o.sk||0)>1200){o.sk=performance.now();w.seekTo(o.seek)}}))}
+ w.bind(E.PLAY_PROGRESS,e=>{const p=e.currentPosition;if(!(p>0)||!o.playing||performance.now()-o.since<120)return;
+  // a jump also reports a position, so wait until time really moves
+  const d=p-o.lp;o.lp=p;if(!(d>5&&d<2500))return;o.tries=0;if(o.seek===null){o.live=true;return}if(Math.abs(p-o.seek)<4000){o.seek=null;o.live=true}else if(performance.now()-(o.sk||0)>1200){o.sk=performance.now();w.seekTo(o.seek)}});
+ songUI();return o}
+// load a song before it is needed
+function ahead(id){if(lean||mus!=='sc'||!SONG[id])return;player(SONG[id])}
+function next2(){const i=T.indexOf(D[live].r);for(let n=1;n<=(ROOM>4?2:1);n++)ahead(T[(i+n)%T.length].id)}
 // 14 times a second: which songs should be heard, and how loud
 function scSync(){const b=$('top').getBoundingClientRect().bottom/innerHeight;if(b<(away?.5:.35)!==away){away=!away;$('bar').classList.toggle('in',away)}
- if(mus!=='sc')return;for(const k in SCS){const o=SCS[k];let want=0;if(on)if(k==='S')want=away?60:0;else if(!away&&D[k].play&&held!==k)want=Math.round(100*Math.sin(Math.min(1,Math.max(0,(k==='A'?65-x:x-35)/30))*Math.PI/2));
-  if(want&&o.path!==songOf(k)[2]){scLoad(k);continue}if(!o.w||o.busy)continue;
-  const now=performance.now();if(want&&!o.playing){o.playing=true;o.live=false;o.since=now;o.tries=0;o.at=0}
+ if(mus!=='sc')return;const now=performance.now(),want=new Map;
+ if(on){if(away)want.set(player(SITE,null,'S'),60);else for(const k of'AB'){if(!D[k].play||held===k)continue;const v=Math.round(100*Math.sin(Math.min(1,Math.max(0,(k==='A'?65-x:x-35)/30))*Math.PI/2));if(v)want.set(player(songOf(k)),v)}}
+ // until the new song is ready, the one before it plays on
+ const list=[...want.keys()];if(list.length&&!list.some(o=>o.live)){gap||=now;if(now-gap<7000)for(const[o,v]of heard)if(o.live&&!want.has(o))want.set(o,v)}else{gap=0;heard=new Map(want)}
+ const calm=on&&!gap&&!ios&&!lean;if(calm&&![...POOL.values()].some(o=>o.warming||o.busy)){const o=[...POOL.values()].find(o=>!o.warm&&!o.playing&&!want.has(o)&&!o.dead);if(o){o.warming=true;o.tries=0;o.at=0}else if(!nexted||nexted!==D[live].r.id){nexted=D[live].r.id;next2()}}
+ for(const o of POOL.values()){if(o.busy)continue;const v=want.get(o)||0,run=v>0||o.warming;
+  if(run&&!o.playing){o.playing=true;o.live=false;o.lp=NaN;o.since=now;o.tries=0;o.at=0}
   // repeat play until sound moves; a song that never starts gives way to the spare
-  if(want&&!o.live&&now-o.at>1300){o.at=now;if(o.tries++<4)o.w.play();else if(k!=='S'&&o.spare!==D[k].r.id){o.spare=D[k].r.id;songUI();continue}}
-  o.vol=held===k?0:o.live?o.vol+Math.max(-9,Math.min(9,want-o.vol)):0;const v=Math.round(o.vol);if(v!==o.sent){o.sent=v;o.w.setVolume(v)}
-  if(!want&&o.playing&&v===0){o.playing=o.live=false;o.w.pause()}}}
+  if(run&&!o.live&&now-o.at>1300){o.at=now;if(o.tries++<4){if(o.seek!==null&&!o.warm)o.w.seekTo(o.seek);o.w.play()}else if(v&&o.key!=='S'){if(!o.dead){o.dead=true;o.playing=false;o.w.pause();songUI();continue}}else{o.warming=false;o.warm=true}}
+  if(o.warming&&o.live&&!v){o.warming=false;o.warm=true}
+  const mute=held&&!away&&o.key===songOf(held)[2];o.vol=mute?0:o.live||o.warm&&v?o.vol+Math.max(-12,Math.min(14,v-o.vol)):0;const n=Math.round(o.vol);if(n!==o.sent){o.sent=n;o.w.setVolume(n)}
+  if(!v&&!o.warming&&o.playing&&n===0){o.playing=o.live=false;o.w.pause();if(o.key!=='S'&&![...'AB'].some(k=>songOf(k)[2]===o.key)){o.seek=o.from;o.w.seekTo(o.from)}}}}
+let nexted='';
+// pointing at a record or a project name is enough to start loading its song
+{let t;const near=(e,id,ms)=>{e.addEventListener('pointerenter',()=>{clearTimeout(t);t=setTimeout(()=>ahead(id),ms)});e.addEventListener('pointerdown',()=>ahead(id))};
+ document.querySelectorAll('.sleeve').forEach(e=>near(e,e.dataset.id,70));document.querySelectorAll('#names li>button').forEach((e,i)=>near(e,T[i].id,250))}
 $('both').onclick=()=>{setX(mixing()?(live==='A'?20:80):50);songUI()};$('bsnd').onclick=()=>snd.click();
 
 // ---- welcome: browsers only allow sound after a click, so ask for it once ----
+// a needle touching the record, to fill the moment before the song arrives
+function needle(){if(!ac)return;const t=ac.currentTime+.03;hit(ac.destination,t,.09,.35,240,'lowpass');for(let i=0;i<16;i++)hit(ac.destination,t+.12+Math.random()*1.3,.012,.05+Math.random()*.09,2600,'bandpass',1.5)}
 function welcome(){const d=$('hello'),seen=k=>{try{return k?sessionStorage.setItem('quiet',1):sessionStorage.getItem('quiet')}catch{}};if(seen()||!d.showModal)return;
- document.body.classList.add('dark');d.showModal();scBoot();const go=yes=>{if(d.open)d.close();document.body.classList.remove('dark');D[live].p=0;tick();if(yes&&!on)snd.click();if(!yes)seen(1)};
+ document.body.classList.add('dark');d.showModal();scBoot();const go=yes=>{if(d.open)d.close();document.body.classList.remove('dark');D[live].p=0;tick();if(yes&&!on){snd.click();needle()}if(!yes)seen(1)};
  $('yes').onclick=()=>go(true);$('no').onclick=()=>go(false);d.oncancel=()=>go(false)}
 
 const names=[...document.querySelectorAll('.sleeve')].map(e=>e.dataset.id);
