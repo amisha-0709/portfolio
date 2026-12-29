@@ -42,12 +42,12 @@ for(const s of'AB')D[s].arms=[14,20,26].map(a=>{const i=new Image(),c=CROP[s];i.
 for(const s of'AB'){const d=D[s],n=s==='A'?'analyst':'builder';
  d.disc=mk('div','disc','disc'+s,'disc'+s,`<div class="lab" style="--c:${CV[s]}"><b></b><i></i></div><div class="gl"></div>`);d.lab=d.disc.firstChild;
  d.btn=mk('button','go','play'+s,'play'+s);d.pads=[0,1,2].map(i=>{const b=mk('button','pad','',`cue${s}${i}`);b.setAttribute('aria-label',`${['Problem','Build','Result'][i]}, ${n} deck`);b.onclick=()=>jump(s,i);return b});
- d.btn.onclick=()=>{d.play=!d.play;take(s);paint(s)};
+ d.btn.onclick=()=>{d.play=!running(s);take(s);cue(s);paint(s)};
  d.vu=mk('div','vu','','vu'+s,'<i></i>'.repeat(10));
  const ang=v=>{const q=d.disc.getBoundingClientRect();return Math.atan2((v.clientY-q.top-q.height/2)*q.width/q.height,v.clientX-q.left-q.width/2)*57.2958};let last;
  d.disc.onpointerdown=v=>{d.disc.setPointerCapture(v.pointerId);held=s;last=ang(v);take(s)};
  d.disc.onpointermove=v=>{if(held!==s)return;const n=ang(v);let k=n-last;if(k>180)k-=360;if(k<-180)k+=360;last=n;d.a+=k;d.p=Math.min(.999,Math.max(0,d.p+k/1500));scratch(k);tick()};
- d.disc.onpointerup=d.disc.onpointercancel=()=>{held=null}}
+ d.disc.onpointerup=d.disc.onpointercancel=()=>{if(held===s){held=null;cue(s)}}}
 for(const k in eq){const b=mk('button','kn','k'+k,'k'+(k==='AI'?'AI':k.toUpperCase()),'<i></i>');b.setAttribute('role','slider');b.setAttribute('aria-label',k+' projects');b.setAttribute('aria-valuemin',0);b.setAttribute('aria-valuemax',100);let y=null,v0,mv;
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);y=e.clientY;v0=eq[k];mv=0};
  b.onpointermove=e=>{if(y===null)return;mv=Math.max(mv,Math.abs(y-e.clientY));if(mv>3)turn(k,v0+(y-e.clientY)*.9)};
@@ -73,38 +73,48 @@ function screen(box){let st,f=null;const size=()=>{if(st)st.style.transform=`sca
 function rec(r){const v=document.createElement('video');Object.assign(v,{src:`clips/${r.id}.mp4`,muted:true,loop:true,playsInline:true,preload:'auto',className:'rec'});v.setAttribute('aria-label','Recording of '+r.t);
  return{r,v,real:true,dur:12,build(st){st.style.cssText='position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0';st.append(v)},draw(t,run){const d=v.duration;if(!d)return;if(Math.abs(v.currentTime-t)>.35||(!run&&!v.seeking&&Math.abs(v.currentTime-t)>.04))v.currentTime=Math.min(t,d-.05);if(run){if(v.paused)v.play().catch(()=>{})}else if(!v.paused)v.pause()}}}
 const what=r=>r.id==='vi-prepaid'?'slides':'app';
-function real(v,p=0){const d=D[live];d.real=v;d.p=p;d.c=null;if(v)d.play=true;show()}
+function real(v,p=0){const d=D[live];d.real=v;d.p=p;d.c=null;if(v)d.play=true;show();if(!v)cue(live)}
 const wall=screen($('pic'));
 const stg=(s,p)=>{const c=D[s].cues||[0,.2,.8];return p<c[1]?0:p<c[2]?1:2};
-function paint(s){const d=D[s];d.btn.setAttribute('aria-pressed',d.play);d.btn.setAttribute('aria-label',(d.play?'Pause ':'Play ')+(s==='A'?'analyst':'builder')+' deck');d.btn.innerHTML=d.play?'<svg viewBox="0 0 20 20"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg>':'<svg viewBox="0 0 20 20"><path d="M4 1v18l15-9z"/></svg>'}
+// a deck runs only while it can be heard: the other one waits with the next project on it
+let glide=null;const heardAt=s=>s===live||(s==='A'?x<65:x>35),running=s=>D[s].play&&heardAt(s);
+const after=r=>{const l=T.filter(q=>q.side===r.side);return l[(l.indexOf(r)+1)%l.length]},other=s=>s==='A'?'B':'A';
+// put a project on a deck without touching the one that is playing
+function line(s,r){const d=D[s];Object.assign(d,{r,p:0,real:false,c:null,play:!still});cue(s,true);show()}
+// fade over to the deck that is waiting
+function goNext(){if(glide)return;const n=other(live),d=D[n];d.p=0;d.play=true;d.real=false;d.c=null;cue(n);if(still||away){setX(n==='A'?20:80);line(other(n),after(D[other(n)].r))}else glide={from:x,to:n==='A'?20:80,k:0}}
+function ended(s){const d=D[s];if(still||document.body.classList.contains('dark')){d.p=0;cue(s);return}if(mixing()&&!glide){line(s,after(d.r));return}d.p=.999;if(s===live)goNext()}
+function paint(s){const d=D[s],on=running(s);d.shown=on;d.btn.setAttribute('aria-pressed',on);d.btn.setAttribute('aria-label',(on?'Pause ':'Play ')+(s==='A'?'analyst':'builder')+' deck');d.btn.innerHTML=on?'<svg viewBox="0 0 20 20"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg>':'<svg viewBox="0 0 20 20"><path d="M4 1v18l15-9z"/></svg>'}
 function take(s){if(live!==s)setX(s==='A'?20:80)}
-function jump(s,i){const p=i?D[s].cues[i]+.03:0;D[s].p=p;take(s);if(D[s].real)real(false,p);else tick()}
-function setX(v){x=+v;xf.value=x;capPos();const n=x<50?'A':'B',c=n!==live;live=n;if(c)show();else songUI();mix()}
-function load(id,quiet){const r=by(id),d=D[r.side];d.r=r;d.p=0;d.real=false;d.c=null;if(!still)d.play=true;d.lift=true;setTimeout(()=>{d.lift=false;tick()},650);if(live!==r.side){const m=mixing();live=r.side;x=r.side==='A'?(m?49:20):m?51:80;xf.value=x;capPos();mix()}show();
+function jump(s,i){const p=i?D[s].cues[i]+.03:0;D[s].p=p;take(s);if(D[s].real)real(false,p);else{cue(s);tick()}}
+function setX(v,auto){if(!auto)glide=null;x=+v;xf.value=x;capPos();const n=x<50?'A':'B',c=n!==live;live=n;if(c)show();else songUI();mix()}
+function load(id,quiet){const r=by(id),d=D[r.side];glide=null;d.r=r;d.p=0;d.real=false;d.c=null;if(!still)d.play=true;d.lift=true;setTimeout(()=>{d.lift=false;tick()},650);if(live!==r.side){const m=mixing();live=r.side;x=r.side==='A'?(m?49:20):m?51:80;xf.value=x;capPos();mix()}
+ const o=D[other(live)];if(o.p>.98)Object.assign(o,{r:after(o.r),p:0,c:null});show();cue(live,true);
  if(!quiet){try{history.replaceState(null,'','#'+id)}catch{}const q=$('view').getBoundingClientRect();if(q.top<0)scrollTo({top:0})}}
 const el=(t,s)=>{const e=document.createElement(t);e.textContent=s;return e};
 function show(){const d=D[live],r=d.r;
  for(const s of'AB'){const l=D[s].lab;l.children[0].textContent=D[s].r.t;l.children[1].textContent=s==='A'?'Analyst':'Builder';paint(s)}
- if($('line').dataset.s!==live){$('line').dataset.s=live;$('line').innerHTML=lines[live]}songUI();$('now').textContent=r.t;$('one').textContent=r.one+(r.one.endsWith('?')?'':'.');$('top').classList.toggle('a',live==='A');
+ if($('line').dataset.s!==live){$('line').dataset.s=live;$('line').innerHTML=lines[live]}songUI();$('now').textContent=r.t;$('next').innerHTML=`Next: <b>${D[other(live)].r.t}</b>`;$('one').textContent=r.one+(r.one.endsWith('?')?'':'.');$('top').classList.toggle('a',live==='A');
  for(const s of'AB'){const f=film(D[s].r);D[s].cues=f.cues;D[s].dur=f.dur}
  if(wall.f?.r!==r||!!wall.f.real!==!!d.real)wall.load(r,false,d.real);if(d.real){const v=wall.f.v,set=()=>{if(v.duration&&wall.f?.v===v)d.dur=v.duration};set();v.onloadedmetadata=set}
  $('top').style.setProperty('--glow',film(r).glow||(live==='A'?'#3f7bff':'#ff4a26'));
  $('links').innerHTML=r.links.map(([l,u],i)=>`<a class="btn${i||l==='Code'?' alt':''}" href="${u}">${l}</a>`).join('');
  if(r.clip){const b=el('button',d.real?'Back to the film':`See the real ${what(r)}`);b.className='btn alt';b.id='real';b.onclick=()=>{real(!d.real);$('real').focus({preventScroll:true})};$('links').append(b)}
- document.querySelectorAll('.sleeve').forEach(e=>e.setAttribute('aria-pressed',e.dataset.id===D.A.r.id||e.dataset.id===D.B.r.id));
+ document.querySelectorAll('.sleeve').forEach(e=>{e.setAttribute('aria-pressed',e.dataset.id===r.id);e.classList.toggle('nx',e.dataset.id===D[other(live)].r.id)});
  document.querySelectorAll('#side button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===live));$('view').style.setProperty('--pan',live==='A'?'-1%':'-46.3%');tick()}
 const big=v=>{const w=$('wall');w.classList.toggle('big',v);$('full').setAttribute('aria-label',v?'Close full screen':'Full screen');document.documentElement.style.overflow=v?'hidden':''};
 $('full').onclick=()=>big(!$('wall').classList.contains('big'));addEventListener('keydown',e=>{if(e.key==='Escape')big(false)});
-function tick(){for(const s of'AB'){const d=D[s],c=stg(s,d.p);d.lab.style.transform=`rotate(${d.a}deg)`;
+function tick(){for(const s of'AB'){const d=D[s],on=running(s),c=heardAt(s)?stg(s,d.p):-1;if(d.shown!==on)paint(s);d.lab.style.transform=`rotate(${d.a}deg)`;
   if(d.c!==c||d.l!==d.lift){d.pads.forEach((b,i)=>b.setAttribute('aria-pressed',i===c&&!d.real));d.arms.forEach((a,i)=>a.style.opacity=!d.lift&&i===c?1:0);d.c=c;d.l=d.lift}}
  const d=D[live],r=d.r,c=d.c;$('trk').style.setProperty('--p',d.p);if(document.activeElement!==$('seek'))$('seek').value=d.p*100;
- wall.draw(d.p*d.dur,d.play&&held!==live);document.querySelectorAll('#mcue button').forEach((b,i)=>b.setAttribute('aria-pressed',i===c&&!d.real))}
-let was=0,vt=0;
+ wall.draw(d.p*d.dur,d.play&&held!==live&&!away);document.querySelectorAll('#mcue button').forEach((b,i)=>b.setAttribute('aria-pressed',i===c&&!d.real))}
+let was=0,vt=0,moved=false;
 function frame(t){const k=Math.min(.05,(t-was)/1000);was=t;let mv=false;
- for(const s of'AB'){const d=D[s];if(d.play&&held!==s&&!d.lift){d.a=(d.a+k*200)%360;if(s===live){const v=d.real&&wall.f.v;if(v){if(v.duration&&!v.paused&&!v.seeking)d.p=Math.min(.999,v.currentTime/v.duration)}else{d.p+=k/d.dur;if(d.p>=1)d.p=0}}mv=true}}
- if(mv&&scrollY<innerHeight)tick();else if(wall.f?.v&&!wall.f.v.paused&&scrollY>=innerHeight)wall.f.v.pause();if(t-vt>70){vt=t;meters()}requestAnimationFrame(frame)}
+ if(glide&&!away){const g=glide;g.k=Math.min(1,g.k+k/1.5);setX(g.from+(g.to-g.from)*(g.k*g.k*(3-2*g.k)),true);if(g.k===1){glide=null;const o=other(live);line(o,after(D[o].r));try{history.replaceState(null,'','#'+D[live].r.id)}catch{}}}
+ if(!away)for(const s of'AB'){const d=D[s];if(running(s)&&held!==s&&!d.lift){d.a=(d.a+k*200)%360;if(s===live||!d.real){const v=s===live&&d.real&&wall.f.v;if(v){if(v.duration&&!v.paused&&!v.seeking)d.p=Math.min(.999,v.currentTime/v.duration)}else if(!(glide&&d.p>=.999)){d.p=Math.max(0,d.p+pace(s,k)/d.dur);if(d.p>=1)ended(s)}}mv=true}}
+ if((mv||moved)&&scrollY<innerHeight)tick();else if(wall.f?.v&&!wall.f.v.paused&&scrollY>=innerHeight)wall.f.v.pause();moved=mv;if(t-vt>70){vt=t;meters()}requestAnimationFrame(frame)}
 function meters(){scSync();for(const s of'AB'){let n=0;if(on&&mus==='sc'){const o=!away&&POOL.get(songOf(s)[2]);if(o?.live)n=Math.round(o.vol/100*(7.4+1.6*Math.sin(vt/95+(s==='A'?1:0))))}else if(on&&ch[s]?.an){const b=ch[s].buf;ch[s].an.getFloatTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v));n=Math.min(10,Math.round(m*11))}if(D[s].n===n)continue;D[s].n=n;[...D[s].vu.children].forEach((e,i)=>e.classList.toggle('l',i<n))}}
-xf.oninput=()=>setX(xf.value);$('seek').oninput=e=>{D[live].p=Math.min(.999,e.target.value/100);tick()};
+xf.oninput=()=>setX(xf.value);$('seek').oninput=e=>{D[live].p=Math.min(.999,e.target.value/100);cue(live);tick()};$('next').onclick=()=>{if(away)scrollTo({top:0});goNext()};
 document.querySelectorAll('#side button').forEach(b=>b.onclick=()=>take(b.dataset.s));document.querySelectorAll('#mcue button').forEach((b,i)=>b.onclick=()=>jump(live,i));
 function turn(k,v){eq[k]=Math.max(0,Math.min(100,Math.round(v)));const b=$('k'+k);b.setAttribute('aria-valuenow',eq[k]);b.style.setProperty('--r',(eq[k]-50)*2.7+'deg');b.classList.toggle('on',eq[k]>=65);
  const up=Object.keys(eq).filter(q=>eq[q]>=65),dn=Object.keys(eq).filter(q=>eq[q]<=35);
@@ -194,7 +204,16 @@ $('msnd').onclick=()=>snd.click();setInterval(seq,30);
 let away=false,gap=0,heard=new Map;
 // iPhones ignore volume set from a page, so songs can't be warmed up silently there
 const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,lean=navigator.connection?.saveData,ROOM=matchMedia('(max-width:760px)').matches?4:7;
-const songOf=k=>{const g=SONG[D[k].r.id];return POOL.get(g[2])?.dead?SPARE[k]:g},mixing=()=>x>35&&x<65;
+const songOf=k=>{const g=SONG[D[k].r.id];return POOL.get(g[2])?.dead?SPARE[k]:g},mixing=()=>!glide&&x>35&&x<65;
+// ---- one clock for the film and its song ----
+// film second 0 is o.base in the song. The film follows the song; a jump on the deck moves the song.
+const deckOf=o=>[...'AB'].find(k=>o.key!=='S'&&songOf(k)[2]===o.key),aim=o=>{const k=deckOf(o),d=D[k];return!k?o.from:d.real?null:o.base+Math.min(.999,d.p)*d.dur*1000};
+const songAt=o=>o.pos+Math.min(400,performance.now()-o.posAt);
+function cue(s,fresh){const o=POOL.get(songOf(s)[2]);if(!o)return;if(fresh)o.base=o.from;const to=aim(o);if(to===null||Math.abs(o.pos-to)<700)return;o.cue=true;o.live=false;o.sk=0;o.tries=0}
+// how far the film moves in k seconds: a little faster or slower until it sits on the song
+function pace(s,k){const o=mus==='sc'&&on&&POOL.get(songOf(s)[2]),d=D[s];if(!o||!o.live||o.cue||!o.playing||performance.now()-o.posAt>1500)return k;
+ const e=(songAt(o)-o.base)/1000-d.p*d.dur;if(e>1.2)return e;if(e<-1.2){cue(s);return k}return k*(1+Math.max(-.6,Math.min(.6,e*1.5)))}
+
 function songUI(){const g=songOf(live),sc=mus==='sc'&&on;$('song').innerHTML=mus==='loops'?'Playing my own loop instead':`<b>${g[0]}</b> ${g[1]}`;$('song').hidden=sc;$('scD').classList.toggle('off',!sc);for(const o of POOL.values())if(o.key!=='S')o.f.classList.toggle('see',o.key===g[2]);$('both').hidden=!on;$('both').textContent=mixing()?'Play one deck':'Mix both decks'}
 function scBoot(){if(mus)return;mus='wait';const fail=()=>{if(mus==='wait'){mus='loops';songUI()}},t=setTimeout(fail,12000);
  const go=()=>{player(songOf(live),()=>{clearTimeout(t);if(mus==='wait'){mus='sc';songUI()}});player(SITE,()=>player(songOf(live==='A'?'B':'A')),'S')};
@@ -203,43 +222,53 @@ const SCQ={color:'ff5500',auto_play:false,hide_related:true,show_comments:false,
 // get the player for a song, loading it if needed; the longest unused one makes room
 function player(g,ready,key=g[2]){let o=POOL.get(key);if(o){o.used=performance.now();return o}
  if(POOL.size>=ROOM){const keep=[...'AB'].map(k=>songOf(k)[2]),old=[...POOL.values()].filter(p=>p.key!=='S'&&!keep.includes(p.key)&&!p.playing&&!p.dead).sort((p,q)=>p.used-q.used)[0];if(old){old.f.remove();POOL.delete(old.key)}}
- const f=document.createElement('iframe'),from=g[3]*1000-3000;o={key,f,from,seek:from,busy:true,live:false,playing:false,warm:false,warming:false,dead:false,vol:0,sent:-1,tries:0,at:0,since:0,used:performance.now()};POOL.set(key,o);
+ const f=document.createElement('iframe'),from=g[3]*1000-3000;o={key,f,from,base:from,cue:true,pos:0,posAt:0,sk:0,cmd:0,busy:true,live:false,playing:false,warm:false,warming:false,dead:false,vol:0,sent:-1,tries:0,at:0,since:0,used:performance.now()};POOL.set(key,o);
  f.title=`${g[1]}, SoundCloud player`;f.allow='autoplay; encrypted-media';f.src='https://w.soundcloud.com/player/?url='+encodeURIComponent('https://soundcloud.com/'+g[2])+'&'+new URLSearchParams(SCQ);$(key==='S'?'scS':'scD').append(f);
- const w=o.w=SC.Widget(f),E=SC.Widget.Events;
- w.bind(E.READY,()=>{if(!o.busy)return;o.busy=false;ready?.()});w.bind(E.FINISH,()=>{o.live=o.playing=o.warm=false;o.seek=from;o.tries=0});
- // jump to just before the drop, and stay silent until we are there
- w.bind(E.PLAY_PROGRESS,e=>{const p=e.currentPosition;if(!(p>0)||!o.playing||performance.now()-o.since<120)return;
+ const w=o.w=SC.Widget(f),E=SC.Widget.Events,quiet=()=>performance.now()-Math.max(o.cmd,o.sk)>1500;
+ w.bind(E.READY,()=>{if(!o.busy)return;o.busy=false;ready?.()});w.bind(E.FINISH,()=>{o.live=o.playing=o.warm=false;o.cue=true;o.base=from;o.tries=0;o.cmd=performance.now()});
+ // someone used SoundCloud's own buttons: the deck does the same
+ w.bind(E.PAUSE,()=>{if(!o.live||!o.playing||o.warming||!quiet()||document.hidden)return;w.isPaused(p=>{if(!p||!o.playing||!quiet())return;const k=deckOf(o);o.playing=o.live=false;if(k){D[k].play=false;paint(k)}else if(on)snd.click()})});
+ w.bind(E.PLAY,()=>{o.hand=!o.playing&&performance.now()-o.cmd>300});
+ // stay silent until the song is where the film is
+ w.bind(E.PLAY_PROGRESS,e=>{const p=e.currentPosition,now=performance.now();
+  // playing though the deck is stopped: follow the person who pressed it, or else stop it
+  if(!o.playing&&now-o.cmd>600&&p>0){const k=deckOf(o);if(o.hand&&k&&heardAt(k)&&!away&&on){D[k].play=true;paint(k)}else{o.cmd=now;w.pause()}o.hand=false;return}
+  if(!(p>0)||!o.playing||now-o.since<120)return;
   // a jump also reports a position, so wait until time really moves
-  const d=p-o.lp;o.lp=p;if(!(d>5&&d<2500))return;o.tries=0;if(o.seek===null){o.live=true;return}if(Math.abs(p-o.seek)<4000){o.seek=null;o.live=true}else if(performance.now()-(o.sk||0)>1200){o.sk=performance.now();w.seekTo(o.seek)}});
+  const d=p-o.lp;o.lp=p;if(o.live&&!o.cue&&Math.abs(d)>2500&&quiet()&&!document.hidden){const k=deckOf(o);if(k)o.base=p-D[k].p*D[k].dur*1000}
+  if(!(d>5&&d<2500))return;o.tries=0;o.pos=p;o.posAt=now;if(!o.cue){o.live=true;return}const to=aim(o);if(to===null||Math.abs(p-to)<900){o.cue=false;o.live=true}else if(now-o.sk>1200){o.sk=now;w.seekTo(to)}});
  songUI();return o}
 // load a song before it is needed
 function ahead(id){if(lean||mus!=='sc'||!SONG[id])return;player(SONG[id])}
-function next2(){const i=T.indexOf(D[live].r);for(let n=1;n<=(ROOM>4?2:1);n++)ahead(T[(i+n)%T.length].id)}
+function next2(){const o=D[other(live)].r;ahead(o.id);if(ROOM>4){ahead(after(D[live].r).id);ahead(after(o).id)}}
 // 14 times a second: which songs should be heard, and how loud
 function scSync(){const b=$('top').getBoundingClientRect().bottom/innerHeight;if(b<(away?.5:.35)!==away){away=!away;$('bar').classList.toggle('in',away)}
  if(mus!=='sc')return;const now=performance.now(),want=new Map;
  if(on){if(away)want.set(player(SITE,null,'S'),60);else for(const k of'AB'){if(!D[k].play||held===k)continue;const v=Math.round(100*Math.sin(Math.min(1,Math.max(0,(k==='A'?65-x:x-35)/30))*Math.PI/2));if(v)want.set(player(songOf(k)),v)}}
  // until the new song is ready, the one before it plays on
  const list=[...want.keys()];if(list.length&&!list.some(o=>o.live)){gap||=now;if(now-gap<7000)for(const[o,v]of heard)if(o.live&&!want.has(o))want.set(o,v)}else{gap=0;heard=new Map(want)}
- const calm=on&&!gap&&!ios&&!lean;if(calm&&![...POOL.values()].some(o=>o.warming||o.busy)){const o=[...POOL.values()].find(o=>!o.warm&&!o.playing&&!want.has(o)&&!o.dead);if(o){o.warming=true;o.tries=0;o.at=0}else if(!nexted||nexted!==D[live].r.id){nexted=D[live].r.id;next2()}}
+ const calm=on&&!gap&&!ios&&!lean;if(calm&&![...POOL.values()].some(o=>o.warming||o.busy)){const o=[...POOL.values()].find(o=>!o.warm&&!o.playing&&!want.has(o)&&!o.dead);if(o){o.warming=true;o.tries=0;o.at=0}else{const n=D.A.r.id+D.B.r.id+live;if(nexted!==n){nexted=n;next2()}}}
  for(const o of POOL.values()){if(o.busy)continue;const v=want.get(o)||0,run=v>0||o.warming;
-  if(run&&!o.playing){o.playing=true;o.live=false;o.lp=NaN;o.since=now;o.tries=0;o.at=0}
+  if(run&&!o.playing){o.playing=true;o.live=false;o.lp=NaN;o.since=o.cmd=now;o.tries=0;o.at=0}
   // repeat play until sound moves; a song that never starts gives way to the spare
-  if(run&&!o.live&&now-o.at>1300){o.at=now;if(o.tries++<4){if(o.seek!==null&&!o.warm)o.w.seekTo(o.seek);o.w.play()}else if(v&&o.key!=='S'){if(!o.dead){o.dead=true;o.playing=false;o.w.pause();songUI();continue}}else{o.warming=false;o.warm=true}}
+  if(run&&!o.live&&now-o.at>1300){o.at=now;if(o.tries++<4){const to=o.cue&&aim(o);if(to&&!o.sk){o.sk=now;o.w.seekTo(to)}o.w.play()}else if(v&&o.key!=='S'){if(!o.dead){o.dead=true;o.playing=false;o.w.pause();songUI();continue}}else{o.warming=false;o.warm=true}}
+  if(run&&o.cue&&!o.sk&&o.warm){const to=aim(o);if(to!==null){o.sk=now;o.w.seekTo(to)}}
   if(o.warming&&o.live&&!v){o.warming=false;o.warm=true}
   const mute=held&&!away&&o.key===songOf(held)[2];o.vol=mute?0:o.live||o.warm&&v?o.vol+Math.max(-12,Math.min(14,v-o.vol)):0;const n=Math.round(o.vol);if(n!==o.sent){o.sent=n;o.w.setVolume(n)}
-  if(!v&&!o.warming&&o.playing&&n===0){o.playing=o.live=false;o.w.pause();if(o.key!=='S'&&![...'AB'].some(k=>songOf(k)[2]===o.key)){o.seek=o.from;o.w.seekTo(o.from)}}}}
+  if(!v&&!o.warming&&o.playing&&n===0){o.playing=o.live=false;o.cmd=now;o.w.pause()}
+  // a waiting song sits at its starting point, loaded
+  if(!o.playing&&o.warm&&o.key!=='S'&&now-o.cmd>250){const to=aim(o);if(to!==null&&Math.abs(o.pos-to)>700){o.pos=to;o.cue=true;o.sk=o.cmd=now;o.w.seekTo(to)}}}}
 let nexted='';
 // pointing at a record or a project name is enough to start loading its song
 {let t;const near=(e,id,ms)=>{e.addEventListener('pointerenter',()=>{clearTimeout(t);t=setTimeout(()=>ahead(id),ms)});e.addEventListener('pointerdown',()=>ahead(id))};
  document.querySelectorAll('.sleeve').forEach(e=>near(e,e.dataset.id,70));document.querySelectorAll('#names li>button').forEach((e,i)=>near(e,T[i].id,250))}
-$('both').onclick=()=>{setX(mixing()?(live==='A'?20:80):50);songUI()};$('bsnd').onclick=()=>snd.click();
+$('both').onclick=()=>{setX(live==='A'?(mixing()?20:49):mixing()?80:51);songUI()};$('bsnd').onclick=()=>snd.click();
 
 // ---- welcome: browsers only allow sound after a click, so ask for it once ----
 // a needle touching the record, to fill the moment before the song arrives
 function needle(){if(!ac)return;const t=ac.currentTime+.03;hit(ac.destination,t,.09,.35,240,'lowpass');for(let i=0;i<16;i++)hit(ac.destination,t+.12+Math.random()*1.3,.012,.05+Math.random()*.09,2600,'bandpass',1.5)}
 function welcome(){const d=$('hello'),seen=k=>{try{return k?sessionStorage.setItem('quiet',1):sessionStorage.getItem('quiet')}catch{}};if(seen()||!d.showModal)return;
- document.body.classList.add('dark');d.showModal();scBoot();const go=yes=>{if(d.open)d.close();document.body.classList.remove('dark');D[live].p=0;tick();if(yes&&!on){snd.click();needle()}if(!yes)seen(1)};
+ document.body.classList.add('dark');d.showModal();scBoot();const go=yes=>{if(d.open)d.close();document.body.classList.remove('dark');D[live].p=0;cue(live);tick();if(yes&&!on){snd.click();needle()}if(!yes)seen(1)};
  $('yes').onclick=()=>go(true);$('no').onclick=()=>go(false);d.oncancel=()=>go(false)}
 
 const names=[...document.querySelectorAll('.sleeve')].map(e=>e.dataset.id);
