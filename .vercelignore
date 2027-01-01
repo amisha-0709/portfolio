@@ -1,0 +1,8 @@
+# The agents' files and the check are not part of the site.
+/.claude
+/.github
+/.openfactory.json
+/AGENTS.md
+/CLAUDE.md
+/factory
+/tests
